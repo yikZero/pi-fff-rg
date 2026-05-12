@@ -91,8 +91,9 @@ export default function (pi: ExtensionAPI) {
 				return;
 			}
 			const indexed = warmed.value.indexedFiles ? ` (${warmed.value.indexedFiles} files)` : "";
+			const grepBackend = process.env.PI_FFF_GREP_BACKEND === "fff" ? "fff grep" : "rg grep";
 			if (isFeatureEnabled("statusUI")) {
-				ctx.ui.notify(`fff path + grep mode enabled${indexed}`, "info");
+				ctx.ui.notify(`fff path + ${grepBackend} mode enabled${indexed}`, "info");
 			}
 		})();
 	});

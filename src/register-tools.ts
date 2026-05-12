@@ -91,12 +91,12 @@ export function registerTools(pi: ExtensionAPI, deps: ToolRegistrationDeps): voi
 	pi.registerTool({
 		name: "grep",
 		label: "grep",
-		description: `${grepTemplate.description} Uses fff for content search and can resolve approximate file or folder scopes.`,
-		promptSnippet: "Search file contents (FFF-backed) with optional path/glob scope.",
+		description: `${grepTemplate.description} Uses fff to resolve approximate file or folder scopes, then ripgrep for content search by default. Set PI_FFF_GREP_BACKEND=fff to use indexed FFF grep.`,
+		promptSnippet: "Search file contents with ripgrep; optional path scopes can be fuzzy-resolved by FFF.",
 		promptGuidelines: [
 			"Prefer simple literal patterns over complex regex when possible.",
-			"Use path/glob/constraints to narrow scope before trying another grep.",
-			"Use outputMode=files_with_matches when content output is too noisy.",
+			"Use path/glob to narrow scope before trying another grep.",
+			"Use mode=regex only when you need regular expressions; default rg mode treats patterns as literals.",
 			"After one or two good greps, read the best matching file.",
 		],
 		parameters: grepSchema,
@@ -113,12 +113,43 @@ export function registerTools(pi: ExtensionAPI, deps: ToolRegistrationDeps): voi
 				limit: params.limit,
 			};
 			const explicitMode = normalizeMode(params.mode);
+			const useFffBackend = process.env.PI_FFF_GREP_BACKEND === "fff"
+				|| explicitMode === "fuzzy"
+				|| Boolean(params.constraints?.trim());
+
+			if (!runtime || !deps.isFeatureEnabled("builtInToolEnhancements")) {
+				return original.execute(toolCallId, builtinParams, signal, onUpdate);
+			}
+
+			if (!useFffBackend) {
+				let resolvedPath = params.path;
+				if (params.path) {
+					const resolution = await runtime.resolvePath(params.path, { allowDirectory: true, limit: 8 });
+					if (resolution.isErr()) {
+						return textResult(buildReadFailureMessage("grep scope", params.path, resolution.error), buildGrepDetails(undefined, undefined, resolution.error));
+					}
+					void runtime.trackQuery(params.path, resolution.value.absolutePath);
+					resolvedPath = resolution.value.absolutePath;
+				}
+
+				return original.execute(
+					toolCallId,
+					{
+						pattern: params.pattern,
+						path: resolvedPath,
+						glob: params.glob,
+						ignoreCase: params.ignoreCase,
+						literal: params.literal ?? (params.mode ? explicitMode !== "regex" : true),
+						context: params.context,
+						limit: params.limit,
+					},
+					signal,
+					onUpdate,
+				);
+			}
+
 			const fallbackLiteral = params.literal ?? (params.mode ? explicitMode !== "regex" : undefined);
-			if (
-				!runtime
-				|| !deps.isFeatureEnabled("builtInToolEnhancements")
-				|| grepNeedsBuiltinFallback({ pattern: params.pattern, ignoreCase: params.ignoreCase, literal: fallbackLiteral })
-			) {
+			if (grepNeedsBuiltinFallback({ pattern: params.pattern, ignoreCase: params.ignoreCase, literal: fallbackLiteral })) {
 				return original.execute(toolCallId, builtinParams, signal, onUpdate);
 			}
 

@@ -1,24 +1,28 @@
 # This is my implementation for pi-fff, for the official version make sure to checkout https://github.com/dmtrKovalenko/fff.nvim.
 
-# pi-fff
+# pi-fff-rg
+
+Fork of `pi-fff` that keeps FFF for fuzzy file finding, editor autocomplete, and fuzzy `read`, but uses ripgrep (`rg`) as the default backend for the built-in `grep` tool.
+
+Set `PI_FFF_GREP_BACKEND=fff` to temporarily switch `grep` back to indexed FFF search.
 
 [![pi-fff demo](https://github.com/user-attachments/assets/c9020bb7-f708-4f75-a802-6ac182b48e07)](https://github.com/user-attachments/assets/1a9fc348-19bc-489b-9de9-bb329728d234)
 
-`pi-fff` is a [pi](https://github.com/mariozechner/pi) extension that brings fast fuzzy file finding and indexed content search into the editor, built-in tools, and agent workflows.
+`pi-fff-rg` is a [pi](https://github.com/mariozechner/pi) extension that brings fast fuzzy file finding, rg-backed content search, editor integration, built-in tools, and agent workflows.
 
-It is powered by [`@ff-labs/fff-node`](https://www.npmjs.com/package/@ff-labs/fff-node) and gives pi a much better project-navigation experience.
+It is powered by [`@ff-labs/fff-node`](https://www.npmjs.com/package/@ff-labs/fff-node) for file/path intelligence and pi's ripgrep-backed built-in grep for content search.
 
 ## What problem it solves
 
 When working in a real codebase, agents and humans rarely know the exact path they need.
 
-Instead of requiring exact file paths or repeated shell exploration, `pi-fff` lets pi:
+Instead of requiring exact file paths or repeated shell exploration, `pi-fff-rg` lets pi:
 
 - autocomplete fuzzy `@...` file references in the editor
 - resolve approximate paths before `read`
-- search code content with FFF-backed `grep`
-- expose dedicated search tools for agents
-- surface better ranked results and read suggestions
+- resolve approximate grep scopes with FFF
+- search code content with `rg` by default
+- keep FFF indexed grep available via `PI_FFF_GREP_BACKEND=fff`
 
 In short: it makes “find the right file fast” a first-class part of pi.
 
@@ -51,11 +55,10 @@ The extension overrides pi’s built-in tools to make them FFF-aware.
 
 #### `grep`
 
-- uses FFF-backed indexed content search
-- supports fuzzy path or folder scopes
-- pushes scope and glob filters down into native FFF constraints when possible
-- returns more agent-friendly results
-- falls back to pi’s built-in grep for compatibility edge cases
+- resolves fuzzy path or folder scopes with FFF
+- runs pi’s built-in ripgrep-backed grep by default
+- treats patterns as literals by default unless `mode=regex` or `literal=false` is set
+- falls back to indexed FFF grep when `PI_FFF_GREP_BACKEND=fff`, `mode=fuzzy`, or native FFF `constraints` are used
 
 ### 3. Custom agent tools
 
